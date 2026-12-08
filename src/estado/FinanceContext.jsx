@@ -100,15 +100,29 @@ export function FinanceProvider({ children }) {
 
   /* ---------------------------------------------------------------- leitura */
 
+  /**
+   * O Supabase devolve no máximo 1000 linhas por consulta. Sem paginar, a
+   * partir do lançamento 1001 os mais antigos sumiam da conta sem aviso e o
+   * saldo ficava errado. Aqui buscamos em páginas até acabar.
+   */
   const carregarTransacoes = useCallback(async () => {
-    const linhas = unwrap(
-      await supabase
-        .from('transacoes')
-        .select('*')
-        .eq('user_id', userId)
-        .order('data', { ascending: false })
-    )
-    setTransacoes((linhas ?? []).map(daLinhaTransacao))
+    const TAMANHO_PAGINA = 1000
+    const todas = []
+    for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
+      const pagina = unwrap(
+        await supabase
+          .from('transacoes')
+          .select('*')
+          .eq('user_id', userId)
+          .order('data', { ascending: false })
+          .order('id', { ascending: true }) // ordem estável entre páginas
+          .range(inicio, inicio + TAMANHO_PAGINA - 1)
+      )
+      const linhas = pagina ?? []
+      todas.push(...linhas)
+      if (linhas.length < TAMANHO_PAGINA) break
+    }
+    setTransacoes(todas.map(daLinhaTransacao))
   }, [userId])
 
   const carregarCategorias = useCallback(async () => {

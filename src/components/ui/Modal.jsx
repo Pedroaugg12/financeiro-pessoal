@@ -32,7 +32,10 @@ export function Modal({ aberto, onFechar, titulo, descricao, largura = 'md', rod
     document.addEventListener('keydown', aoTeclar)
 
     // Foca o primeiro campo, para dar para digitar sem tocar no mouse.
+    // No celular não: abrir o teclado na cara cobre metade da folha.
+    const ehToque = window.matchMedia('(pointer: coarse)').matches
     const t = setTimeout(() => {
+      if (ehToque) return
       const alvo = caixaRef.current?.querySelector(
         'input:not([type=hidden]):not([disabled]), select, textarea'
       )
@@ -49,9 +52,12 @@ export function Modal({ aberto, onFechar, titulo, descricao, largura = 'md', rod
 
   if (!aberto) return null
 
+  // No celular vira uma "folha" que sobe de baixo, com o rodapé (botões)
+  // sempre visível e o conteúdo rolando no meio. No desktop segue a caixa
+  // centralizada de sempre.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 pt-[8vh] pb-8"
+      className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-start md:overflow-y-auto md:p-4 md:pt-[8vh] md:pb-8"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onFechar()
       }}
@@ -61,28 +67,45 @@ export function Modal({ aberto, onFechar, titulo, descricao, largura = 'md', rod
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className={`anim-pop-in pane w-full shadow-pop ${LARGURAS[largura]}`}
+        className={[
+          'anim-modal pane flex w-full flex-col shadow-pop',
+          'max-h-[92dvh] rounded-b-none border-b-0 md:max-h-none md:rounded-b-[var(--radius-pane)] md:border-b',
+          LARGURAS[largura],
+        ].join(' ')}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-line px-4 py-3">
+        {/* alça de arrastar (visual) */}
+        <div className="flex justify-center pt-2 md:hidden" aria-hidden="true">
+          <span className="h-1 w-10 rounded-full bg-line-strong" />
+        </div>
+
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            <h2 className="text-[13.5px] font-semibold text-fg">{titulo}</h2>
-            {descricao && <p className="mt-0.5 text-[11.5px] text-fg-muted">{descricao}</p>}
+            <h2 className="text-[17px] font-bold text-fg md:text-[13.5px] md:font-semibold">
+              {titulo}
+            </h2>
+            {descricao && (
+              <p className="mt-0.5 text-[12.5px] text-fg-muted md:text-[11.5px]">{descricao}</p>
+            )}
           </div>
           <button
             type="button"
             onClick={onFechar}
-            className="-mt-0.5 rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
+            className="toque -mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-fg-muted transition-colors hover:text-fg md:h-auto md:w-auto md:rounded md:bg-transparent md:p-1 md:text-fg-subtle md:hover:bg-surface-2"
             aria-label="Fechar"
           >
-            <Icone.X size={14} />
+            <Icone.X size={16} />
           </button>
         </header>
 
-        <div className="px-4 py-3.5">{children}</div>
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 ${rodape ? '' : 'pb-[calc(16px+env(safe-area-inset-bottom))] md:pb-3.5'}`}
+        >
+          {children}
+        </div>
 
         {rodape && (
-          <footer className="flex items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-4 py-2.5">
+          <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-4 py-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] max-md:[&>button]:h-11 max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:text-[15px] md:pb-2.5">
             {rodape}
           </footer>
         )}

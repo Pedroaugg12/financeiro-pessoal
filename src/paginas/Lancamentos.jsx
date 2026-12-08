@@ -12,6 +12,8 @@ import { Erro, EsqueletoTabela, Vazio } from '../components/ui/Estados'
 import { Confirmacao } from '../components/ui/Modal'
 import { EtiquetaCategoria, Etiqueta, SituacaoTransacao } from '../components/ui/Etiqueta'
 import { Icone } from '../components/Icone'
+import { ResumoLancamentos } from '../components/ResumoLancamentos'
+import { ListaLancamentosMobile } from '../components/ListaLancamentosMobile'
 
 const FILTRO_LIMPO = { tipo: 'todos', situacao: 'todos', categoriaId: 'todos', busca: '' }
 
@@ -105,12 +107,18 @@ export function Lancamentos({ mes, aoAbrirNovo, aoEditar, aoDuplicar, filtroExte
     let receitas = 0
     let despesas = 0
     let pendentes = 0
+    let aPagar = 0
+    let aReceber = 0
     for (const t of filtradas) {
       if (t.tipo === 'receita') receitas += t.valor
       else despesas += t.valor
-      if (!t.confirmado) pendentes += 1
+      if (!t.confirmado) {
+        pendentes += 1
+        if (t.tipo === 'receita') aReceber += t.valor
+        else aPagar += t.valor
+      }
     }
-    return { receitas, despesas, saldo: receitas - despesas, pendentes }
+    return { receitas, despesas, saldo: receitas - despesas, pendentes, aPagar, aReceber }
   }, [filtradas])
 
   const temFiltroAtivo =
@@ -199,10 +207,114 @@ export function Lancamentos({ mes, aoAbrirNovo, aoEditar, aoDuplicar, filtroExte
     )
   }
 
+  const pedirExclusao = (t) => {
+    setAExcluir(t)
+    setExcluirSerie(false)
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      {/* barra de ferramentas */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* resumo sempre no topo: receita, despesa e resultado do que está filtrado */}
+      {!carregando && (
+        <ResumoLancamentos
+          totais={totais}
+          quantidade={filtradas.length}
+          temFiltro={temFiltroAtivo}
+        />
+      )}
+
+      {/* filtros — celular: busca + chips roláveis */}
+      <div className="flex flex-col gap-2.5 md:hidden">
+        <div className="flex items-center gap-2">
+          <BuscaRapida
+            valor={filtro.busca}
+            onChange={(v) => setFiltro((f) => ({ ...f, busca: v }))}
+            placeholder="Buscar lançamento..."
+            className="min-w-0 flex-1 [&_input]:h-11 [&_input]:rounded-full"
+          />
+          <button
+            type="button"
+            onClick={exportar}
+            aria-label="Exportar CSV"
+            className="toque flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-fg-muted active:scale-95"
+          >
+            <Icone.Baixar size={18} />
+          </button>
+        </div>
+
+        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {[
+            { campo: 'tipo', valor: 'todos', rotulo: 'Todos' },
+            { campo: 'tipo', valor: 'receita', rotulo: 'Receitas' },
+            { campo: 'tipo', valor: 'despesa', rotulo: 'Despesas' },
+          ].map((c) => (
+            <Chip
+              key={c.valor}
+              ativo={filtro.tipo === c.valor}
+              onClick={() => setFiltro((f) => ({ ...f, tipo: c.valor }))}
+            >
+              {c.rotulo}
+            </Chip>
+          ))}
+          <span className="my-1.5 w-px shrink-0 bg-line" />
+          {[
+            { valor: 'pendentes', rotulo: 'Pendentes' },
+            { valor: 'atrasados', rotulo: 'Atrasados' },
+            { valor: 'pagos', rotulo: 'Pagos' },
+          ].map((c) => (
+            <Chip
+              key={c.valor}
+              ativo={filtro.situacao === c.valor}
+              onClick={() =>
+                setFiltro((f) => ({ ...f, situacao: f.situacao === c.valor ? 'todos' : c.valor }))
+              }
+            >
+              {c.rotulo}
+            </Chip>
+          ))}
+          <label
+            className={[
+              'relative flex h-9 shrink-0 items-center gap-1 rounded-full border pr-3 pl-3.5 text-[13.5px] font-medium',
+              filtro.categoriaId !== 'todos'
+                ? 'border-accent bg-accent text-accent-fg'
+                : 'border-line bg-surface text-fg-muted',
+            ].join(' ')}
+          >
+            {filtro.categoriaId === 'todos'
+              ? 'Categoria'
+              : filtro.categoriaId === 'sem'
+                ? 'Sem categoria'
+                : (categoriaPorId.get(filtro.categoriaId)?.nome ?? 'Categoria')}
+            <Icone.Baixo size={13} />
+            <select
+              value={filtro.categoriaId}
+              onChange={(e) => setFiltro((f) => ({ ...f, categoriaId: e.target.value }))}
+              className="absolute inset-0 opacity-0"
+              aria-label="Filtrar por categoria"
+            >
+              <option value="todos">Todas as categorias</option>
+              <option value="sem">Sem categoria</option>
+              {categorias.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          {temFiltroAtivo && (
+            <button
+              type="button"
+              onClick={() => setFiltro(FILTRO_LIMPO)}
+              className="toque h-9 shrink-0 px-2 text-[13.5px] font-semibold text-accent"
+            >
+              Limpar
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* barra de ferramentas — desktop */}
+      <div className="hidden flex-wrap items-center gap-2 md:flex">
         <BuscaRapida
           valor={filtro.busca}
           onChange={(v) => setFiltro((f) => ({ ...f, busca: v }))}
@@ -263,7 +375,7 @@ export function Lancamentos({ mes, aoAbrirNovo, aoEditar, aoDuplicar, filtroExte
 
       {/* ações em lote */}
       {selecao.size > 0 && (
-        <div className="anim-slide-in flex flex-wrap items-center gap-2 rounded-base border border-accent/30 bg-accent-soft px-2.5 py-2">
+        <div className="anim-slide-in hidden flex-wrap items-center gap-2 rounded-base md:flex border border-accent/30 bg-accent-soft px-2.5 py-2">
           <span className="text-[12.5px] font-medium text-fg">
             {selecao.size} {selecao.size === 1 ? 'selecionado' : 'selecionados'}
           </span>
@@ -291,8 +403,52 @@ export function Lancamentos({ mes, aoAbrirNovo, aoEditar, aoDuplicar, filtroExte
         </div>
       )}
 
-      {/* tabela */}
-      <Painel semPadding className="overflow-hidden">
+      {/* lista em cards — celular */}
+      <div className="md:hidden">
+        {carregando ? (
+          <div className="flex flex-col gap-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="anim-pulse h-[68px] rounded-pane bg-surface-2" />
+            ))}
+          </div>
+        ) : filtradas.length === 0 ? (
+          <div className="pane flex flex-col items-center px-6 py-10 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 text-fg-subtle">
+              <Icone.Lista size={24} />
+            </span>
+            <p className="mt-3 text-[15px] font-semibold text-fg">
+              {temFiltroAtivo ? 'Nada com esses filtros' : 'Nenhum lançamento neste mês'}
+            </p>
+            <p className="mt-1 text-[13px] text-fg-muted">
+              {temFiltroAtivo
+                ? 'Ajuste ou limpe os filtros para ver mais.'
+                : 'Toque no + para registrar o primeiro.'}
+            </p>
+            {temFiltroAtivo && (
+              <button
+                type="button"
+                onClick={() => setFiltro(FILTRO_LIMPO)}
+                className="mt-4 h-10 rounded-full bg-accent px-5 text-[14px] font-semibold text-accent-fg"
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        ) : (
+          <ListaLancamentosMobile
+            lista={filtradas}
+            categoriaPorId={categoriaPorId}
+            agruparPorDia={ordem.campo === 'data'}
+            aoEditar={aoEditar}
+            aoDuplicar={aoDuplicar}
+            aoExcluir={pedirExclusao}
+            aoAlternarConfirmado={alternarConfirmado}
+          />
+        )}
+      </div>
+
+      {/* tabela — desktop */}
+      <Painel semPadding className="hidden overflow-hidden md:block">
         {carregando ? (
           <EsqueletoTabela linhas={10} />
         ) : filtradas.length === 0 ? (
@@ -576,6 +732,22 @@ function IconeAcao({ titulo, onClick, perigo = false, className = '', children }
         'rounded p-1 text-fg-subtle transition-colors',
         perigo ? 'hover:bg-neg-soft hover:text-neg' : 'hover:bg-surface-3 hover:text-fg',
         className,
+      ].join(' ')}
+    >
+      {children}
+    </button>
+  )
+}
+
+function Chip({ ativo, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={ativo}
+      className={[
+        'toque h-9 shrink-0 rounded-full border px-3.5 text-[13.5px] font-medium transition-colors active:scale-95',
+        ativo ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface text-fg-muted',
       ].join(' ')}
     >
       {children}

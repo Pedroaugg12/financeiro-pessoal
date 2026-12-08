@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useFinance } from '../estado/FinanceContext'
 import { chaveMes, diasAte, rotuloMes, ultimosMeses } from '../lib/datas'
-import { dataCurta, moeda, porcento } from '../lib/formato'
+import { dataCurta, moeda, moedaCurta, numero, porcento } from '../lib/formato'
 import { Painel, PainelCabecalho, Indicador } from '../components/ui/Painel'
 import { Carregando, Erro, Vazio } from '../components/ui/Estados'
 import { BarrasMensais } from '../components/graficos/Barras'
@@ -9,6 +9,7 @@ import { Rosca } from '../components/graficos/Rosca'
 import { Botao } from '../components/ui/Botao'
 import { Etiqueta } from '../components/ui/Etiqueta'
 import { Icone } from '../components/Icone'
+import { useContagem } from '../lib/useContagem'
 
 export function Inicio({ mes, aoAbrirNovo, aoEditar, aoVerLancamentos }) {
   const {
@@ -140,8 +141,16 @@ export function Inicio({ mes, aoAbrirNovo, aoEditar, aoVerLancamentos }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* indicadores */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {/* celular: cartão de saldo com atalhos, estilo app de banco */}
+      <CartaoSaldo
+        saldo={saldoRealizado}
+        resumo={resumo}
+        aoAbrirNovo={aoAbrirNovo}
+        aoVerLancamentos={aoVerLancamentos}
+      />
+
+      {/* indicadores — desktop */}
+      <div className="hidden grid-cols-2 gap-2 md:grid lg:grid-cols-4">
         <Indicador
           rotulo="Saldo atual"
           valor={moeda(saldoRealizado)}
@@ -354,5 +363,87 @@ export function Inicio({ mes, aoAbrirNovo, aoEditar, aoVerLancamentos }) {
         </Painel>
       </div>
     </div>
+  )
+}
+
+function CartaoSaldo({ saldo, resumo, aoAbrirNovo, aoVerLancamentos }) {
+  const saldoAnimado = useContagem(saldo)
+  const resultadoAnimado = useContagem(resumo.resultado)
+
+  return (
+    <section className="flex flex-col gap-3 md:hidden">
+      <div className="cartao-saldo relative overflow-hidden rounded-pane p-5 text-white">
+        {/* brilho decorativo */}
+        <span className="pointer-events-none absolute -top-16 -right-10 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
+        <span className="pointer-events-none absolute -bottom-20 -left-10 h-40 w-40 rounded-full bg-black/10 blur-2xl" />
+
+        <p className="relative text-[13px] font-medium text-white/75">Saldo atual</p>
+        <p className="tnum relative mt-0.5 text-[34px] leading-tight font-bold tracking-tight">
+          {moeda(saldoAnimado)}
+        </p>
+        <p className="relative mt-0.5 text-[12px] text-white/65">Só lançamentos confirmados</p>
+
+        <div className="relative mt-4 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => aoAbrirNovo('receita')}
+            className="toque flex h-11 items-center justify-center gap-2 rounded-base bg-white/15 text-[14px] font-semibold backdrop-blur transition active:scale-95"
+          >
+            <Icone.Cima size={16} strokeWidth={2.2} /> Receita
+          </button>
+          <button
+            type="button"
+            onClick={() => aoAbrirNovo('despesa')}
+            className="toque flex h-11 items-center justify-center gap-2 rounded-base bg-white text-[14px] font-semibold text-[#1b3f9e] transition active:scale-95"
+          >
+            <Icone.Baixo size={16} strokeWidth={2.2} /> Despesa
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <Mini
+          rotulo="Receitas"
+          valor={resumo.receitas}
+          detalhe={resumo.receitasPendentes > 0 ? `${moedaCurta(resumo.receitasPendentes)} a receber` : 'Tudo recebido'}
+          tom="text-pos"
+          onClick={() => aoVerLancamentos({ tipo: 'receita' })}
+        />
+        <Mini
+          rotulo="Despesas"
+          valor={resumo.despesas}
+          detalhe={resumo.despesasPendentes > 0 ? `${moedaCurta(resumo.despesasPendentes)} a pagar` : 'Tudo pago'}
+          tom="text-neg"
+          onClick={() => aoVerLancamentos({ tipo: 'despesa' })}
+        />
+        <Mini
+          rotulo="Resultado"
+          valorTexto={numero(resultadoAnimado)}
+          detalhe={
+            resumo.receitas > 0
+              ? `${porcento(resumo.resultado > 0 ? resumo.resultado : 0, resumo.receitas)} sobrou`
+              : 'Sem receita'
+          }
+          tom={resumo.resultado >= 0 ? 'text-pos' : 'text-neg'}
+          onClick={() => aoVerLancamentos({})}
+        />
+      </div>
+    </section>
+  )
+}
+
+function Mini({ rotulo, valor, valorTexto, detalhe, tom, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="pane pressionavel flex min-w-0 flex-col items-start px-3 py-2.5 text-left"
+    >
+      <span className="text-[11.5px] font-medium text-fg-muted">{rotulo}</span>
+      <span className={`tnum mt-0.5 w-full truncate text-[14px] font-bold ${tom}`}>
+        {valorTexto ?? numero(valor)}
+      </span>
+      <span className="mt-0.5 w-full truncate text-[10.5px] text-fg-subtle">{detalhe}</span>
+    </button>
   )
 }

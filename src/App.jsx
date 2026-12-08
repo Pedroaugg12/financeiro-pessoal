@@ -62,6 +62,10 @@ export function Sistema() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', config.tema === 'dark')
     localStorage.setItem('fin.tema', config.tema)
+    // cor da barra de status do celular acompanha o tema
+    document
+      .querySelector('meta[name=theme-color]')
+      ?.setAttribute('content', config.tema === 'dark' ? '#16191e' : '#ffffff')
   }, [config.tema])
 
   useEffect(() => {
@@ -110,6 +114,18 @@ export function Sistema() {
   }, [])
 
   /* ------------------------------------------------------------- atalhos */
+
+  // Atalho "Novo lançamento" do ícone do app instalado (segurar o ícone).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const novo = params.get('novo')
+    if (novo === 'despesa' || novo === 'receita') {
+      abrirNovo(novo)
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+    // só na abertura
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     function aoTeclar(e) {
@@ -182,6 +198,7 @@ export function Sistema() {
         aoAlternarTema={() => salvarConfig({ tema: config.tema === 'dark' ? 'light' : 'dark' })}
         salvando={salvando}
         acoes={pagina !== 'configuracoes' && <AcaoPrincipal onClick={() => abrirNovo('despesa')} />}
+        aoNovo={() => abrirNovo('despesa')}
       >
         {conteudo}
       </Shell>

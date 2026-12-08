@@ -161,15 +161,105 @@ export function Categorias({ mes, aoVerLancamentos }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] text-fg-muted">
-          Movimentação exibida referente a {rotuloMes(mes).toLowerCase()}.
+        <p className="text-[12.5px] text-fg-muted md:text-[12px]">
+          <span className="md:hidden">Valores de {rotuloMes(mes).toLowerCase()}</span>
+          <span className="hidden md:inline">
+            Movimentação exibida referente a {rotuloMes(mes).toLowerCase()}.
+          </span>
         </p>
-        <Botao variante="primario" onClick={abrirNova} iconeEsq={<Icone.Mais size={13} />}>
+        <Botao
+          variante="primario"
+          onClick={abrirNova}
+          iconeEsq={<Icone.Mais size={13} />}
+          className="max-md:h-10 max-md:rounded-full max-md:px-4 max-md:text-[14px]"
+        >
           Nova categoria
         </Botao>
       </div>
 
-      <Painel semPadding className="overflow-hidden">
+      {/* celular: cards com barra de meta */}
+      {!carregando && linhas.length > 0 && (
+        <ul className="flex flex-col gap-2 md:hidden">
+          {linhas.map((c, i) => {
+            const estourou = c.metaMensal && c.movimentado > c.metaMensal
+            const proporcao = c.metaMensal ? Math.min(c.movimentado / c.metaMensal, 1) : 0
+            return (
+              <li
+                key={c.id}
+                className="pane anim-entra overflow-hidden"
+                style={{ animationDelay: `${Math.min(i * 30, 300)}ms` }}
+              >
+                <div className="flex items-center gap-3 p-3">
+                  <button
+                    type="button"
+                    onClick={() => aoVerLancamentos({ categoriaId: c.id })}
+                    className="toque flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <span
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: `color-mix(in srgb, ${c.cor} 18%, transparent)`,
+                        color: c.cor,
+                      }}
+                    >
+                      <Icone.Etiqueta size={18} strokeWidth={2} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold text-fg">{c.nome}</span>
+                      <span className="block text-[12.5px] text-fg-muted">
+                        {c.tipo === 'receita' ? 'Receita' : c.tipo === 'ambos' ? 'Receita e despesa' : 'Despesa'}
+                        {' · '}
+                        {c.usos} {c.usos === 1 ? 'lançamento' : 'lançamentos'}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="tnum block text-[15px] font-bold text-fg">{moeda(c.movimentado)}</span>
+                      {c.fatiaPct > 0 && (
+                        <span className="tnum block text-[11.5px] text-fg-subtle">{c.fatiaPct}% do mês</span>
+                      )}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => abrirEdicao(c)}
+                    aria-label={`Editar ${c.nome}`}
+                    className="toque flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-fg-subtle active:bg-surface-2"
+                  >
+                    <Icone.Lapis size={16} />
+                  </button>
+                </div>
+
+                {c.metaMensal ? (
+                  <div className="border-t border-line px-3 py-2.5">
+                    <div className="flex items-baseline justify-between text-[12px]">
+                      <span className={estourou ? 'font-semibold text-neg' : 'text-fg-muted'}>
+                        {estourou
+                          ? `Estourou ${moeda(c.movimentado - c.metaMensal)}`
+                          : `Resta ${moeda(c.metaMensal - c.movimentado)}`}
+                      </span>
+                      <span className="tnum text-fg-subtle">Meta {moeda(c.metaMensal)}</span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3">
+                      <div
+                        className="h-full rounded-full transition-[width] duration-700"
+                        style={{
+                          width: `${proporcao * 100}%`,
+                          backgroundColor: estourou ? 'var(--app-neg)' : c.cor,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <Painel
+        semPadding
+        className={`overflow-hidden ${!carregando && linhas.length > 0 ? 'hidden md:block' : ''}`}
+      >
         {carregando ? (
           <EsqueletoTabela linhas={6} />
         ) : linhas.length === 0 ? (
@@ -384,6 +474,18 @@ export function Categorias({ mes, aoVerLancamentos }) {
           </Campo>
 
           <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
+          {editando && (
+            <button
+              type="button"
+              onClick={() => {
+                setModalAberto(false)
+                pedirExclusao(linhas.find((l) => l.id === editando.id) ?? editando)
+              }}
+              className="toque mt-1 flex h-11 items-center justify-center gap-2 rounded-base border border-line text-[14px] font-semibold text-neg md:hidden"
+            >
+              <Icone.Lixeira size={16} /> Excluir categoria
+            </button>
+          )}
         </form>
       </Modal>
 

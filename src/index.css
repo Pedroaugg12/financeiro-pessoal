@@ -38,6 +38,9 @@
   --app-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
   --app-shadow-pop: 0 8px 24px -6px rgb(16 24 40 / 0.16), 0 2px 6px -2px rgb(16 24 40 / 0.08);
 
+  --app-radius-base: 5px;
+  --app-radius-pane: 7px;
+
   /* densidade */
   --row-h: 40px;
   --cell-py: 0.5rem;
@@ -104,12 +107,15 @@
   --color-warn: var(--app-warn);
   --color-warn-soft: var(--app-warn-soft);
 
-  /* Raio pequeno. Card de 16px arredondado grita "app de celular". */
-  --radius-base: 5px;
-  --radius-pane: 7px;
+  /* Raio pequeno no desktop (cara de sistema). No celular o raio cresce —
+     ver o bloco "CELULAR" no fim do arquivo. */
+  --radius-base: var(--app-radius-base);
+  --radius-pane: var(--app-radius-pane);
 
   --shadow-pane: var(--app-shadow);
   --shadow-pop: var(--app-shadow-pop);
+  --shadow-fab: 0 8px 20px -4px color-mix(in srgb, var(--app-accent) 55%, transparent),
+    0 2px 6px -1px rgb(0 0 0 / 0.25);
 
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -265,6 +271,125 @@
   .anim-slide-in,
   .anim-pop-in,
   .anim-pulse {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   CELULAR
+   Aqui a interface assume cara de app: cantos mais redondos, alvos de toque
+   maiores, transições entre abas e folha que sobe de baixo.
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  :root {
+    --app-radius-base: 10px;
+    --app-radius-pane: 16px;
+  }
+  body {
+    font-size: 14px;
+  }
+  /* evita o zoom automático do iOS ao focar campo com fonte < 16px */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Topo respeita o notch quando aberto como app instalado */
+.topo-app {
+  height: calc(56px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+@media (min-width: 768px) {
+  .topo-app {
+    height: 44px;
+    padding-top: 0;
+  }
+}
+
+/* Cartão de saldo do início (celular) */
+.cartao-saldo {
+  background: linear-gradient(135deg, #3b6ff0 0%, #2557d6 45%, #1b3f9e 100%);
+  box-shadow: 0 14px 30px -12px rgb(37 87 214 / 0.6);
+}
+
+/* Feedback de toque: sem o flash azul do navegador, com leve "afundada" */
+.toque {
+  -webkit-tap-highlight-color: transparent;
+}
+.pressionavel {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.pressionavel:active {
+  transform: scale(0.98);
+}
+
+@keyframes fin-pagina {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fin-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes fin-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fin-entra-lista {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.anim-pagina {
+  animation: fin-pagina 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.anim-fade {
+  animation: fin-fade 0.18s ease-out;
+}
+.anim-entra {
+  animation: fin-entra-lista 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.anim-modal {
+  animation: fin-pop-in 0.14s ease-out;
+}
+@media (max-width: 767px) {
+  .anim-modal {
+    animation: fin-sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-pagina,
+  .anim-fade,
+  .anim-entra,
+  .anim-modal {
     animation: none;
   }
 }
