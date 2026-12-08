@@ -9,14 +9,25 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Sistema de controle financeiro" />
+
+    <!-- app instalável (PWA) -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#16191e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Financeiro" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Financeiro</title>
     <script>
       // Aplica o tema antes da primeira pintura para não piscar branco ao carregar.
       try {
         var t = localStorage.getItem('fin.tema')
-        if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) {
-          document.documentElement.classList.add('dark')
-        }
+        var escuro = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)
+        if (escuro) document.documentElement.classList.add('dark')
+        document
+          .querySelector('meta[name=theme-color]')
+          .setAttribute('content', escuro ? '#16191e' : '#ffffff')
         if (localStorage.getItem('fin.densidade') === 'compacta') {
           document.documentElement.classList.add('density-compact')
         }
